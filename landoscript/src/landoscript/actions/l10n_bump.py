@@ -84,7 +84,10 @@ async def run(
 
             # get new revision
             log.info("fetching new l10n revision")
-            new_revision = await l10n_github_client.get_branch_head_oid(l10n_repo_target_branch)
+            new_revision = await l10n_github_client.get_rev_from_ref(l10n_repo_target_branch)
+            if not new_revision:
+                raise LandoscriptError("Cannot find new l10n revision!")
+
             log.info(f"new l10n revision is {new_revision}")
 
             # build new versions of files

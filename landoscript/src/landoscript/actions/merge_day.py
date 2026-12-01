@@ -77,7 +77,9 @@ async def run(
     log.info("Starting merge day operations!")
     if not to_revision:
         # TODO: remove this fallback once `to_revision` is required
-        to_revision = await github_client.get_branch_head_oid(to_branch)
+        to_revision = await github_client.get_rev_from_ref(to_branch)
+        if not to_revision:
+            raise LandoscriptError("Cannot find to_revision!")
 
     to_version = await get_version(github_client, version_file, to_revision)
 
@@ -92,7 +94,9 @@ async def run(
         # long as the `version` in it was fetched from a concrete revision. (If a race
         # does take place, the second task will attempt to move a tag, which will
         # fail the task.)
-        end_revision = await github_client.get_branch_head_oid(to_branch)
+        end_revision = await github_client.get_rev_from_ref(to_branch)
+        if not end_revision:
+            raise LandoscriptError("Cannot find end_revision!")
         # End tag specifically uses the `to_version` _before_ we bump it
         # (because we're declaring its current version as "done")
         end_tag_fmted = end_tag.format(major_version=to_version.major_number)
@@ -117,7 +121,9 @@ async def run(
             # TODO: remove this fallback once `from_revision` is being passed whenever
             # `from_branch is
             bump_version = await get_version(github_client, version_file, from_branch)
-            end_revision = await github_client.get_branch_head_oid(from_branch)
+            end_revision = await github_client.get_rev_from_ref(from_branch)
+            if not end_revision:
+                raise LandoscriptError("Cannot find end_revision!")
 
         bump_revision = end_revision
         log.info(f"from_branch is present, got bump_version from it: {bump_version}")

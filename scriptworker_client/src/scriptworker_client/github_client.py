@@ -139,7 +139,7 @@ class GithubClient:
 
         # Retry the query a few times in-case the head_oid was changed.
         async def _execute():
-            head_oid = await self.get_branch_head_oid(branch)
+            head_oid = await self.get_rev_from_ref(branch)
             variables["input"]["expectedHeadOid"] = head_oid
             await self._client.execute(commit_query, variables=variables)
 
@@ -221,7 +221,7 @@ class GithubClient:
 
         return ret
 
-    async def get_branch_head_oid(self, branch: str) -> str:
+    async def get_rev_from_ref(self, identifier: str) -> Optional[str]:
         """Get the revision of the tip of the given branch.
         Args:
             branch (str): The branch to find the revision for.
@@ -233,18 +233,18 @@ class GithubClient:
             """
             query getLatestCommit {
               repository(owner: "$owner", name: "$repo") {
-                object(expression: "$branch") {
+                object(expression: "$identifier") {
                   oid
                 }
               }
             }
             """
         )
-        str_oid_query = oid_query.substitute(owner=self.owner, repo=self.repo, branch=branch)
+        str_oid_query = oid_query.substitute(owner=self.owner, repo=self.repo, identifier=identifier)
 
         repo = (await self._client.execute(str_oid_query))["repository"]
         if "object" not in repo:
-            raise UnknownBranchError(f"branch '{branch}' not found in repo!")
+            return None
 
         return repo["object"]["oid"]
 
