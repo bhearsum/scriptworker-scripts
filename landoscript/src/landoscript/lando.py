@@ -134,6 +134,13 @@ async def get_repo_info(session: ClientSession, lando_api: str, lando_token: str
     url = f"{lando_api}/repoinfo/{lando_repo}"
 
     log.info(f"looking up repo info for {lando_repo}")
+    repo_info = await _lando_lookup(session, url, lando_token)
+    log.info(f"found repo info: {repo_info}")
+
+    return (repo_info["repo_url"], repo_info["branch_name"])
+
+
+async def _lando_lookup(session: ClientSession, url: str, lando_token: str):
     async with timeout(30):
         resp = await retry_async(
             session.get,
@@ -144,7 +151,4 @@ async def get_repo_info(session: ClientSession, lando_api: str, lando_token: str
             },
         )
 
-        repo_info = await resp.json()
-        log.info(f"found repo info: {repo_info}")
-
-        return (repo_info["repo_url"], repo_info["branch_name"])
+        return await resp.json()
