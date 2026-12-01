@@ -136,7 +136,9 @@ async def process_actions(session, context, owner, repo, public_artifact_dir, br
                     to_branch=payload["integration_merge_info"]["to_branch"],
                     revision=revision,
                 )
-                integration_actions = await integration_merge.run(session, integration_info)
+                integration_actions = await integration_merge.run(
+                    session, gh_client, config["treeherder_api"], config["lando_api"], config["lando_token"], lando_repo, integration_info
+                )
                 if integration_actions:
                     lando_actions.extend(integration_actions)
 
