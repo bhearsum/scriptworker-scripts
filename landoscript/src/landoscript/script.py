@@ -12,7 +12,7 @@ from scriptworker_client.utils import retry_async
 
 import taskcluster
 from landoscript import lando, treestatus
-from landoscript.actions import android_l10n_import, android_l10n_sync, l10n_bump, merge_day, tag, version_bump
+from landoscript.actions import android_l10n_import, android_l10n_sync, integration_merge, l10n_bump, merge_day, tag, version_bump
 from landoscript.errors import LandoscriptError, MergeConflictError
 
 log = logging.getLogger(__name__)
@@ -126,6 +126,19 @@ async def process_actions(session, context, owner, repo, public_artifact_dir, br
                 import_actions = await android_l10n_sync.run(gh_client, public_artifact_dir, android_l10n_sync_info, branch)
                 if import_actions:
                     lando_actions.extend(import_actions)
+            elif action == "integration_merge":
+                revision = payload["revision"]
+                if not gh_client.get_rev_from_ref(revision):
+                    revision = await lando.hg2git(session, config["lando_api"], config["lando_token"], lando_repo, revision)
+
+                integration_info = integration_merge.IntegrationMergeInfo(
+                    from_branch=payload["integration_merge_info"]["from_branch"],
+                    to_branch=payload["integration_merge_info"]["to_branch"],
+                    revision=revision,
+                )
+                integration_actions = await integration_merge.run(session, integration_info)
+                if integration_actions:
+                    lando_actions.extend(integration_actions)
 
             log.info("finished processing action")
 

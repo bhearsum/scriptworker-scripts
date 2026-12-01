@@ -140,6 +140,17 @@ async def get_repo_info(session: ClientSession, lando_api: str, lando_token: str
     return (repo_info["repo_url"], repo_info["branch_name"])
 
 
+async def hg2git(session: ClientSession, lando_api: str, lando_token: str, lando_repo: str, revision: str) -> str:
+    url = f"{lando_api}/hg2git/{lando_repo}/{revision}"
+
+    log.info(f"looking up git revision for hg revision: {revision}")
+    revision_info = await _lando_lookup(session, url, lando_token)
+    git_revision = revision_info["git_hash"]
+    log.info(f"translated hg revision to git: {revision} -> {git_revision}")
+
+    return git_revision
+
+
 async def _lando_lookup(session: ClientSession, url: str, lando_token: str):
     async with timeout(30):
         resp = await retry_async(
