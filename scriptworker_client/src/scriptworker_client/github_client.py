@@ -248,6 +248,21 @@ class GithubClient:
 
         return repo["object"]["oid"]
 
+    async def get_patch(self, revision: str) -> bytes:
+        """Get the git format-patch style patch for the given revision.
+
+        Args:
+            revision (str): The commit SHA (or ref) to fetch the patch for.
+
+        Returns: The raw patch contents.
+        """
+        resp = await self._client.get(
+            f"/repos/{self.owner}/{self.repo}/commits/{revision}",
+            headers={"Accept": "application/vnd.github.patch"},
+        )
+        resp.raise_for_status()
+        return await resp.read()
+
     async def get_file_listing(self, paths: Union[str, List[str]] = "", branch: Optional[str] = None, depth_per_query=5, paths_per_query=1) -> List[str]:
         """Get the recursive file and directory listings of the given path on
         the given branch, `depth_per_query` levels deep at a time.

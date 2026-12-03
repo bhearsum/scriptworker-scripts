@@ -4,11 +4,12 @@ from pathlib import Path
 from string import Template
 from textwrap import dedent
 
+import aiohttp
 import pytest
 from aioresponses import CallbackResult
 from gql.transport.exceptions import TransportQueryError
 from graphql import strip_ignored_characters
-from simple_github.client import GITHUB_GRAPHQL_ENDPOINT
+from simple_github.client import GITHUB_API_ENDPOINT, GITHUB_GRAPHQL_ENDPOINT
 from yarl import URL
 
 from scriptworker_client.github_client import UnknownBranchError
@@ -376,6 +377,51 @@ async def test_get_rev_from_ref(aioresponses, github_client):
 async def test_get_rev_from_ref_branch_not_found(aioresponses, github_client):
     aioresponses.post(GITHUB_GRAPHQL_ENDPOINT, status=200, payload={"data": {"repository": {"ref": None}}})
     assert await github_client.get_rev_from_ref("branchy") == None
+
+
+@pytest.mark.asyncio
+async def test_get_patch(aioresponses, github_client):
+    revision = "c114c60645d136773c81d578836985e7696f72f1"
+    url = f"{GITHUB_API_ENDPOINT}/repos/{github_client.owner}/{github_client.repo}/commits/{revision}"
+    patch = dedent(
+        f"""\
+        From {revision} Mon Sep 17 00:00:00 2001
+        From: Some Dev <dev@example.com>
+        Date: Tue, 1 Dec 2026 12:00:00 -0500
+        Subject: [PATCH] Fix the thing
+
+        ---
+         README.md | 2 +-
+         1 file changed, 1 insertion(+), 1 deletion(-)
+
+        diff --git a/README.md b/README.md
+        --- a/README.md
+        +++ b/README.md
+        @@ -1 +1 @@
+        -Hello!
+        """
+    ).encode() + b"+Hello \xff!\n"
+
+    aioresponses.get(url, status=200, body=patch)
+
+    result = await github_client.get_patch(revision)
+    assert result == patch
+
+    aioresponses.assert_called()
+    key = ("GET", URL(url))
+    called_with = aioresponses.requests[key][-1][1]
+    assert called_with["headers"]["Accept"] == "application/vnd.github.patch"
+
+
+@pytest.mark.asyncio
+async def test_get_patch_not_found(aioresponses, github_client):
+    revision = "deadbeef"
+    url = f"{GITHUB_API_ENDPOINT}/repos/{github_client.owner}/{github_client.repo}/commits/{revision}"
+
+    aioresponses.get(url, status=404, payload={"message": "Not Found"})
+
+    with pytest.raises(aiohttp.ClientResponseError):
+        await github_client.get_patch(revision)
 
 
 @pytest.mark.asyncio
